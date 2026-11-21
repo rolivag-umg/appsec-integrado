@@ -1,0 +1,38 @@
+rules:
+  - id: appsec.sql-execute-with-dynamic-string
+    languages: [python]
+    severity: ERROR
+    message: >-
+      Consulta SQL construida con f-string, format(), % o concatenación y pasada a execute().
+      Use consultas parametrizadas: db.execute("... WHERE x = ?", (valor,)). (ASVS 5.0 V1.2.4, CWE-89)
+    metadata:
+      cwe: "CWE-89"
+      asvs: "V1.2.4"
+      owasp: "A03:2021 Injection"
+    pattern-either:
+      - pattern: $DB.execute(f"...", ...)
+      - pattern: $DB.execute("..." % ..., ...)
+      - pattern: $DB.execute("...".format(...), ...)
+      - patterns:
+          - pattern: $DB.execute($A + $B, ...)
+          - pattern-not: $DB.execute("..." + "...", ...)
+      - patterns:
+          - pattern: |
+              $Q = f"..."
+              ...
+              $DB.execute($Q, ...)
+
+  - id: appsec.jwt-hardcoded-secret
+    languages: [python]
+    severity: ERROR
+    message: >-
+      Secreto JWT embebido en el código. Léalo del entorno o de un gestor de secretos.
+      (ASVS 5.0 V13.3.1, CWE-798)
+    metadata:
+      cwe: "CWE-798"
+    pattern-either:
+      - pattern: jwt.encode($PAYLOAD, "...", ...)
+      - pattern: jwt.decode($TOKEN, "...", ...)
+      - patterns:
+          - pattern: |
+              JWT_SECRET = "..."

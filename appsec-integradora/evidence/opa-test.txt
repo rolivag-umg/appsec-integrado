@@ -1,0 +1,7 @@
+policy/terraform_test.rego:
+data.appsec.terraform_test.test_ssh_abierto_es_denegado: PASS (874.36µs)
+data.appsec.terraform_test.test_ssh_restringido_es_permitido: PASS (1.180402ms)
+data.appsec.terraform_test.test_acl_publica_es_denegada: PASS (254.746µs)
+data.appsec.terraform_test.test_acl_privada_es_permitida: PASS (216.378µs)
+--------------------------------------------------------------------------------
+PASS: 4/4

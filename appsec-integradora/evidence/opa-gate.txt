@@ -1,0 +1,5 @@
+BLOQUEO (OPA): configuración denegada en infra/insecure
+["aws_s3_bucket_acl.evidencias: ACL publica 'public-read'","aws_security_group.api: SSH (22) abierto a 0.0.0.0/0"]
+exit=1
+OPA: configuración permitida en infra/secure
+exit=0
