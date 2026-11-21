@@ -1,17 +1,26 @@
-"""API REST de laboratorio (versión CORREGIDA).
+"""!!! VERSIÓN DELIBERADAMENTE VULNERABLE — SOLO PARA LABORATORIO !!!
 
-Datos y cuentas ficticios. Solo para ejecución local en un entorno autorizado.
+Esta variante existe únicamente para demostrar los defectos ANTES de la corrección.
+- NO debe desplegarse ni exponerse a Internet.
+- NO es la implementación entregada para liberación (esa es `app/main.py`).
+- Datos y cuentas ficticios.
+
+Defectos intencionales (confirmados con pruebas, ver tests/):
+  D1  BOLA/IDOR  en GET /documents/{id}      (falta autorización por objeto)
+  D2  SQL injection en GET /documents/search (consulta construida con f-string)
+Además contiene un secreto JWT embebido (hallazgo de SAST; ver docs/hallazgos.md).
 """
 import sqlite3
+import time
 
 import jwt
-from fastapi import Depends, FastAPI, HTTPException, Query, Request
-from fastapi.responses import JSONResponse
+from fastapi import Depends, FastAPI, HTTPException, Query
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from pydantic import BaseModel, Field
 
-from app.security import create_token, decode_token, hash_password, verify_password
+from app.security import hash_password, verify_password
 
+JWT_SECRET = "secret123"  # VULNERABLE: secreto embebido en el código
 bearer = HTTPBearer(auto_error=False)
 
 
@@ -34,12 +43,11 @@ def init_db() -> sqlite3.Connection:
         CREATE TABLE documents (id INTEGER PRIMARY KEY, owner_id INTEGER, title TEXT, content TEXT);
         """
     )
-    users = [
+    for uid, name, pwd, role in [
         (1, "alice", "alice-pass-lab", "user"),
         (2, "bob", "bob-pass-lab", "user"),
         (3, "admin", "admin-pass-lab", "admin"),
-    ]
-    for uid, name, pwd, role in users:
+    ]:
         db.execute("INSERT INTO users VALUES (?, ?, ?, ?)", (uid, name, hash_password(pwd), role))
     db.execute("INSERT INTO documents VALUES (1, 1, 'Informe de Alice', 'contenido privado de alice')")
     db.execute("INSERT INTO documents VALUES (2, 2, 'Informe de Bob', 'contenido privado de bob')")
@@ -48,27 +56,14 @@ def init_db() -> sqlite3.Connection:
 
 
 def create_app() -> FastAPI:
-    app = FastAPI(title="API de laboratorio (corregida)")
+    app = FastAPI(title="API de laboratorio (VULNERABLE - aislada)")
     db = init_db()
-
-    @app.middleware("http")
-    async def security_headers(request: Request, call_next):
-        response = await call_next(request)
-        response.headers["X-Content-Type-Options"] = "nosniff"
-        response.headers["Cache-Control"] = "no-store"
-        response.headers["Content-Security-Policy"] = "default-src 'none'; frame-ancestors 'none'"
-        return response
-
-    @app.exception_handler(Exception)
-    async def generic_error(request: Request, exc: Exception):
-        # Respuesta genérica: no se exponen trazas ni detalles internos
-        return JSONResponse(status_code=500, content={"detail": "Error interno"})
 
     def current_user(creds: HTTPAuthorizationCredentials | None = Depends(bearer)) -> dict:
         if creds is None:
             raise HTTPException(status_code=401, detail="No autenticado")
         try:
-            claims = decode_token(creds.credentials)
+            claims = jwt.decode(creds.credentials, JWT_SECRET, algorithms=["HS256"])
         except jwt.PyJWTError:
             raise HTTPException(status_code=401, detail="No autenticado")
         return {"id": int(claims["sub"]), "role": claims.get("role", "user")}
@@ -82,10 +77,15 @@ def create_app() -> FastAPI:
         row = db.execute(
             "SELECT id, password_hash, role FROM users WHERE username = ?", (body.username,)
         ).fetchone()
-        # Mismo mensaje para usuario inexistente y contraseña incorrecta
         if row is None or not verify_password(body.password, row["password_hash"]):
             raise HTTPException(status_code=401, detail="Credenciales inválidas")
-        return {"access_token": create_token(row["id"], row["role"]), "token_type": "bearer"}
+        now = int(time.time())
+        token = jwt.encode(
+            {"sub": str(row["id"]), "role": row["role"], "iat": now, "exp": now + 900},
+            JWT_SECRET,
+            algorithm="HS256",
+        )
+        return {"access_token": token, "token_type": "bearer"}
 
     @app.get("/users/me")
     def me(user: dict = Depends(current_user)):
@@ -102,10 +102,9 @@ def create_app() -> FastAPI:
 
     @app.get("/documents/search")
     def search_documents(q: str = Query(min_length=1, max_length=50), user: dict = Depends(current_user)):
-        # CORRECCIÓN (V1.2.4): consulta parametrizada
+        # VULNERABLE (D2): concatenación de entrada del cliente en la consulta SQL
         rows = db.execute(
-            "SELECT id, title FROM documents WHERE owner_id = ? AND title LIKE ?",
-            (user["id"], f"%{q}%"),
+            f"SELECT id, title FROM documents WHERE owner_id = {user['id']} AND title LIKE '%{q}%'"
         ).fetchall()
         return [dict(r) for r in rows]
 
@@ -116,14 +115,11 @@ def create_app() -> FastAPI:
         ).fetchone()
         if row is None:
             raise HTTPException(status_code=404, detail="No encontrado")
-        # CORRECCIÓN (V8.2.2): autorización por objeto
-        if row["owner_id"] != user["id"] and user["role"] != "admin":
-            raise HTTPException(status_code=403, detail="Acceso denegado")
+        # VULNERABLE (D1): no se comprueba que el documento pertenezca al usuario
         return dict(row)
 
     @app.delete("/admin/documents/{doc_id}", status_code=204)
     def admin_delete_document(doc_id: int, user: dict = Depends(current_user)):
-        # V8.2.1: operación restringida por rol
         if user["role"] != "admin":
             raise HTTPException(status_code=403, detail="Acceso denegado")
         cur = db.execute("DELETE FROM documents WHERE id = ?", (doc_id,))
