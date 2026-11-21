@@ -1,0 +1,13 @@
+.git
+.github
+tests
+vulnerable_lab
+infra
+policy
+semgrep
+evidence
+docs
+scripts
+__pycache__
+*.pyc
+.venv

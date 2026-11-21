@@ -10,7 +10,15 @@ Elegido porque afecta directamente al proceso de desarrollo de este proyecto (Gi
 - Se cree que lo facilitó el compromiso casi simultáneo de otra acción, `reviewdog/action-setup@v1` (CVE-2025-30154), el 11 de marzo de 2025.
 - La versión corregida es la v46.0.1, y CISA añadió ambas vulnerabilidades a su catálogo de vulnerabilidades explotadas conocidas el 26 de marzo de 2025.
 
-**Mecanismo de compromiso (qué debe profundizar usted):** la alerta de CISA no detalla qué código se modificó. Complete esta sección con el análisis técnico de al menos una fuente adicional (ver abajo), en especial cómo el atacante logró que workflows que referenciaban etiquetas de versión ejecutaran código malicioso, y cómo se filtraron los secretos.
+**Mecanismo de compromiso:** la alerta de CISA se complementa con el aviso técnico de GitHub y la reconstrucción de Unit 42 que se resume a continuación.
+
+### Mecanismo técnico ampliado
+
+El aviso de GitHub confirma que la acción quedó comprometida y que varias etiquetas de versiones anteriores se movieron para apuntar al mismo commit malicioso. En workflows que usaban una etiqueta, la próxima ejecución descargaba ese commit aunque el archivo YAML de la aplicación no hubiera cambiado. La carga ejecutaba un script que leía secretos del proceso Runner.Worker y los escribía, codificados, en los logs de Actions; por eso los repositorios con logs públicos presentaban mayor exposición. El advisory registra como commit malicioso `0e58ed8671d6b60d0890c21b07f8835ace038e67`, periodo afectado 14-15 de marzo de 2025 y versión corregida 46.0.1.
+
+Unit 42 reconstruyó el acceso inicial como una cadena que pasó por una automatización de SpotBugs, llegó a repositorios de `reviewdog` y permitió obtener capacidad de escritura sobre `tj-actions`. En el repositorio afectado, el commit malicioso se introdujo mediante un cambio que aparentaba ser una actualización automática; después se movieron las etiquetas de versiones para distribuirlo a workflows existentes. Esta reconstrucción es una atribución de investigación de Unit 42, no un detalle publicado por CISA. La carga ejecutada en el runner imprimía los secretos en el log, lo que explica la vía de exposición descrita por el advisory de GitHub.
+
+Fuentes verificables: [GitHub Security Advisory GHSA-mrrh-fwg8-r2c3](https://github.com/advisories/GHSA-mrrh-fwg8-r2c3) y [Unit 42, análisis del incidente](https://unit42.paloaltonetworks.com/github-actions-supply-chain-attack/). CISA publicó una alerta el 18 de marzo de 2025: https://www.cisa.gov/news-events/alerts/2025/03/18/supply-chain-compromise-third-party-github-action-cve-2025-30066.
 
 **Fuentes para verificar y ampliar:**
 - CISA, alerta del 18/03/2025: https://www.cisa.gov/news-events/alerts/2025/03/18/supply-chain-compromise-third-party-github-action-cve-2025-30066
@@ -21,12 +29,12 @@ Elegido porque afecta directamente al proceso de desarrollo de este proyecto (Gi
 
 | # | Control | Cómo se aplica aquí | Estado |
 |---|---|---|---|
-| C-1 | **Fijar las acciones de terceros por SHA de commit completo** (no por etiqueta `@v4`) y revisar actualizaciones con Dependabot | En `security.yml`, sustituir `uses: actions/checkout@v4` por `actions/checkout@<sha40>  # v4.x.y` | **Pendiente**: yo no pude resolver los SHA reales desde este entorno; hágalo con `gh api repos/actions/checkout/commits/v4 --jq .sha` o con la herramienta `pinact` |
+| C-1 | **Fijar las acciones de terceros por SHA de commit completo** y revisar actualizaciones con Dependabot | Las seis referencias de `security.yml` usan SHA inmutables; el comentario conserva la versión legible | **Aplicado**; verificar actualizaciones periódicas y mantener pins revisados |
 | C-2 | **Mínimo privilegio y aislamiento de secretos en CI** | Ya aplicado: `permissions: contents: read` a nivel de workflow; ningún job usa secretos; el único secreto de la app (`APP_JWT_SECRET`) se genera efímero en el job DAST | Aplicado |
 
-Control complementario ya implementado en el repositorio: `requirements.txt` con versiones exactas + `pip-audit` bloqueante + SBOM (abajo).
+Pins verificados en los releases/repositorios oficiales el 21-11-2026: `actions/checkout` v4.2.2 (`11bd71901bbe5b1630ceea73d27597364c9af683`); `actions/setup-python` v5.6.0 (`a26af69be951a213d495a4c3e4e4022e16d87065`); `actions/upload-artifact` v4.6.2 (`ea165f8d65b6e75b540449e92b4886f43607fa02`); `open-policy-agent/setup-opa` v2.2.0 (`34a30e8a924d1b03ce2cf7abe97250bbb1f332b5`); `aquasecurity/trivy-action` v0.36.0 (`ed142fd0673e97e23eac54620cfb913e5ce36c25`); y `zaproxy/action-baseline` v0.15.0 (`de8ad967d3548d44ef623df22cf95c3b0baf8b25`). Se seleccionó Trivy v0.36.0: el advisory oficial de Aqua indica que el incidente de 2026 alcanzó tags anteriores a v0.35.0 y que v0.36.0 es una publicación inmutable. Se descartó el pin anterior `aquasecurity/trivy-action@0.28.0`: fue un tag anterior al incidente. El pin nuevo sigue el release v0.36.0, publicado como inmutable.
 
-## 3.3 SBOM CycloneDX (`evidence/sbom.cdx.json`)
+Fuentes oficiales para verificar los pins: [checkout v4.2.2](https://github.com/actions/checkout/commit/11bd71901bbe5b1630ceea73d27597364c9af683), [setup-python v5.6.0](https://github.com/actions/setup-python/commit/a26af69be951a213d495a4c3e4e4022e16d87065), [upload-artifact v4.6.2](https://github.com/actions/upload-artifact/commit/ea165f8d65b6e75b540449e92b4886f43607fa02), [setup-opa v2.2.0](https://github.com/open-policy-agent/setup-opa/commit/34a30e8a924d1b03ce2cf7abe97250bbb1f332b5), [Trivy v0.36.0](https://github.com/aquasecurity/trivy-action/commit/ed142fd0673e97e23eac54620cfb913e5ce36c25), [ZAP Baseline v0.15.0](https://github.com/zaproxy/action-baseline/commit/de8ad967d3548d44ef623df22cf95c3b0baf8b25). [Advisory de Aqua sobre el compromiso de Trivy](https://github.com/aquasecurity/trivy/security/advisories/GHSA-69fq-xp46-6x23).`r`n`r`n## 3.3 SBOM CycloneDX (`evidence/sbom.cdx.json`)
 
 Generado con `cyclonedx-py environment` sobre un entorno que contiene **solo** las dependencias de ejecución: formato CycloneDX 1.6 JSON, 16 componentes (directos y transitivos), 16 relaciones de dependencia. Entre ellos `PyJWT`, `fastapi`, `starlette`, `pydantic`, `pydantic_core`, `uvicorn`, `anyio`, `h11`, `click`. (El inventario incluye también `pip`, presente en el entorno; menciónelo si lo señala el evaluador.)
 
@@ -39,3 +47,6 @@ Generado con `cyclonedx-py environment` sobre un entorno que contiene **solo** l
 ## 3.4 SCA (`evidence/pip-audit.json`)
 
 `pip-audit -r requirements.txt` resolvió y auditó 15 dependencias (directas y transitivas) el 2026-11-21: **0 vulnerabilidades conocidas**. Se documenta tal cual: no se añadió ninguna dependencia vulnerable para generar alertas, como exige el enunciado. Alternativas de tratamiento si apareciera una: actualizar el pin, sustituir el paquete, aplicar una mitigación documentada con fecha de revisión, o aceptar el riesgo con aprobación formal.
+
+
+

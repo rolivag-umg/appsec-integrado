@@ -7,20 +7,26 @@
 | Ejecuciones en GitHub Actions | Necesitan su repositorio | Ver 5.2 |
 | ZAP Baseline | Necesita Docker en ejecución | Ver 5.3 |
 | Trivy sobre la imagen | Necesita Docker y descargar su base de datos | Ver 5.4 |
-| Fijar acciones por SHA (C-1) | Requiere consultar GitHub | `docs/03` |
+| Fijar acciones por SHA (C-1) | Completado con pins verificados; revisar periódicamente | `docs/03` |
 
 Todo lo demás ya está generado en `evidence/` y se regenera con `scripts/run_local_evidence.sh`. **Vuelva a ejecutarlo en su máquina** y use esa salida en el informe: las evidencias deben corresponder al código y versiones que entrega, y fabricar o atribuir mal resultados invalida los apartados.
 
 ## 5.2 CI: dos ejecuciones vinculadas a commits
 
 ```bash
-git init -b main && git add . && git commit -m "feat: API corregida con controles de seguridad"
-git remote add origin <su-repo> && git push -u origin main      # corrida base en verde
-scripts/switch_to_vulnerable.sh && git push -u origin demo/vulnerable-bloqueo   # corrida 1: DEBE fallar
-scripts/restore_fixed.sh && git push                                              # corrida 2: DEBE pasar
-git log --oneline --decorate                                                       # hashes para el informe
+git switch main
+git add appsec-integradora .github/workflows/security.yml
+git commit -m "feat: integra controles de seguridad y workflow"
+git push origin main                         # corrida base segura
+cd appsec-integradora
+scripts/switch_to_vulnerable.sh
+git -C .. push -u origin demo/vulnerable-bloqueo  # corrida 1: debe bloquear
+scripts/restore_fixed.sh
+git -C .. push                             # corrida 2: debe pasar
+git -C .. log --oneline --decorate -3
 ```
-Capture, para cada corrida: lista de jobs con su estado, el job que bloqueó y su mensaje, el hash del commit y la URL de la ejecución. Si algún job falla por una razón distinta a la esperada (por ejemplo, una acción de terceros), corrija y repita; **no suprima el control**.
+El repositorio aloja el proyecto en `appsec-integradora/`, por eso el workflow activo se ubica en `.github/workflows/security.yml` en la raíz y apunta a esa carpeta. Los scripts detectan la raíz de Git y funcionan al ejecutarlos desde el subdirectorio del proyecto. Capture, para cada una de las dos corridas demostrativas: jobs y estados, job que bloqueó, hash del commit y URL. La corrida segura inicial es una tercera ejecución posible; no la cuente como la demostración de corrección.
+Si una corrida falla por una razón distinta a la esperada (por ejemplo, una acción de terceros), corríjala y repita; **no suprima el control**.
 
 ## 5.3 ZAP Baseline local (laboratorio aislado)
 
@@ -78,3 +84,7 @@ El código está instrumentado de forma natural por `uvicorn --log-level debug`.
 - Pruebe que todo se reproduce desde cero en una carpeta limpia siguiendo solo el README.
 - Lea cada archivo que entrega y asegúrese de poder explicar cada decisión: el enunciado indica que el uso de herramientas de asistencia no sustituye su responsabilidad sobre el funcionamiento y las conclusiones. Consulte la política del curso sobre cómo declarar ese uso.
 - Verifique que las referencias (ASVS 5.0.0, versiones de Semgrep, pip-audit, Checkov, OPA 1.4.2) correspondan a las que usó.
+
+
+
+

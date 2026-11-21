@@ -17,8 +17,8 @@ El job `release-gate` depende de todos los jobs de bloqueo: si uno falla, no se 
 
 | Ejecución | Commit (hash) | Qué contiene | Resultado esperado | Enlace a la corrida | Resultado real |
 |---|---|---|---|---|---|
-| 1 — bloqueo | `________` | `scripts/switch_to_vulnerable.sh` (BOLA + SQLi) | `tests-security` ✗ y `sast` ✗ → `release-gate` no corre | `________` | `________` |
-| 2 — corrección | `________` | `scripts/restore_fixed.sh` | Todos los jobs ✓ → `release-gate` ✓ | `________` | `________` |
+| 1 — bloqueo | **PENDIENTE: sin commit remoto** | `scripts/switch_to_vulnerable.sh` (BOLA + SQLi) | `tests-security` ✗ y `sast` ✗ → `release-gate` no corre | **PENDIENTE: sin URL de corrida** | No ejecutada: la copia del paquete no tiene remoto GitHub configurado |
+| 2 — corrección | **PENDIENTE: sin commit remoto** | `scripts/restore_fixed.sh` | Todos los jobs ✓ → `release-gate` ✓ | **PENDIENTE: sin URL de corrida** | No ejecutada: requiere el remoto y completar la primera corrida |
 
 > La configuración por sí sola no cuenta como evidencia (enunciado, 3.5). No deje esta tabla con campos vacíos.
 
@@ -54,7 +54,7 @@ Los valores marcados **medido** salen de las ejecuciones locales de esta entrega
 | Sin TLS en la app | Se asume terminación TLS en proxy/ingress | Exigirlo en el despliegue; verificar con política |
 | Persistencia en memoria | Laboratorio; no hay migraciones ni cifrado en reposo | Fuera de alcance del laboratorio |
 | 6 checks de Checkov sin cumplir en `infra/secure` | Notificaciones, logging, lifecycle, replicación, KMS del bucket, SG sin recurso adjunto | Mejoras de endurecimiento; no explotables directamente en este laboratorio |
-| Acciones de CI fijadas por etiqueta | Ver control C-1 en `docs/03` | Fijar por SHA antes de producción |
+| Mantenimiento de pins SHA en CI | Los commits fijados son inmutables; nuevos cambios requieren revisión del origen y actualización controlada | Revisar Dependabot y releases firmados antes de actualizar |
 
 ## 4.5 Decisión de liberación
 
@@ -66,3 +66,6 @@ Razonamiento: los controles de aplicación (R1–R5), SAST, SCA, SBOM, IaC y pol
 - **Aprobar con riesgos aceptados** si: ZAP sin alertas FAIL, Trivy sin HIGH/CRITICAL corregibles, las dos corridas CI coinciden con lo esperado (bloqueo y éxito) y se documentan los riesgos residuales de 4.4 con responsable y fecha.
 - **Condicionar** si queda algún WARN que afecte un requisito R1–R5 o se mantiene una vulnerabilidad corregible en la imagen: liberar solo tras corregirla.
 - **Rechazar** si ZAP o las pruebas muestran un FAIL explotable sin corrección.
+
+
+
