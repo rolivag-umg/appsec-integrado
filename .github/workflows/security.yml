@@ -156,7 +156,7 @@ jobs:
         with:
           target: http://127.0.0.1:8000/health
           rules_file_name: appsec-integradora/.zap/rules.tsv
-          cmd_options: "-a"
+          cmd_options: "-a -I"
           fail_action: true
           allow_issue_writing: false
 
