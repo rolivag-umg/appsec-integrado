@@ -13,8 +13,14 @@ import os
 import pytest
 from fastapi.testclient import TestClient
 
+import sys
+from pathlib import Path
+
 TARGET = os.environ.get("APP_TARGET", "app.main")
 
+APP_ROOT = Path(__file__).resolve().parents[1]
+if str(APP_ROOT) not in sys.path:
+    sys.path.insert(0, str(APP_ROOT))
 
 @pytest.fixture()
 def client():
