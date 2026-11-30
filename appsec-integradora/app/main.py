@@ -73,6 +73,7 @@ def create_app() -> FastAPI:
             raise HTTPException(status_code=401, detail="No autenticado")
         return {"id": int(claims["sub"]), "role": claims.get("role", "user")}
 
+    @app.get("/")
     @app.get("/health")
     def health():
         return {"status": "ok"}
